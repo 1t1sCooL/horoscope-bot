@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+.env
+.env.local
+*.log
+tests
+.ai-factory
+.editorconfig
+.prettier*
+eslint.config.js
+vitest.config.ts
+README.md
+k8s
+compose*.yml

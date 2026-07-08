@@ -1,0 +1,33 @@
+# Самодостаточный прод-стек для VPS: Postgres + бот.
+# Запуск: BOT_TOKEN=... docker compose -f compose.production.yml up -d --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: horoscope
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-horoscope}
+      POSTGRES_DB: horoscope
+    volumes:
+      - horoscope_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U horoscope -d horoscope']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  bot:
+    build: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      TZ: Europe/Moscow
+      DATABASE_URL: postgres://horoscope:${POSTGRES_PASSWORD:-horoscope}@postgres:5432/horoscope
+      BOT_TOKEN: ${BOT_TOKEN:?BOT_TOKEN обязателен}
+      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  horoscope_pgdata:
