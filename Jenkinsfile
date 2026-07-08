@@ -28,7 +28,9 @@ pipeline {
 
         stage('Docker Build & Push') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'ghcr',
+                // Переиспользуем GitHub-credential (тот же, что и checkout).
+                // Требование: у токена должен быть scope write:packages для GHCR.
+                withCredentials([usernamePassword(credentialsId: 'github-1t1scool',
                                                  usernameVariable: 'GHCR_USER',
                                                  passwordVariable: 'GHCR_TOKEN')]) {
                     sh """
