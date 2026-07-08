@@ -131,14 +131,23 @@ bootstrap).
 BOT_TOKEN=<токен> docker compose -f compose.production.yml up -d --build
 ```
 
-**Kubernetes** (`k8s/`, топология как у reminder-bot — 1 реплика, стратегия
-Recreate, т.к. long polling допускает только один инстанс):
+**Kubernetes + Jenkins** (`k8s/` + `Jenkinsfile`, топология как у reminder-bot —
+1 реплика, стратегия Recreate, т.к. long polling допускает только один инстанс).
+Образ — приватный GHCR `ghcr.io/1t1scool/horoscope-bot`.
+
+Секрет применяется один раз (вручную), деплой его не сбрасывает:
 
 ```bash
 cp k8s/secret.example.yaml k8s/secret.yaml   # заполнить BOT_TOKEN/DATABASE_URL
 kubectl apply -f k8s/secret.yaml
-kubectl apply -f k8s/deployment.yaml
 ```
+
+Дальше катит Jenkins (`Jenkinsfile`): тесты (typecheck+lint+build+test в node-контейнере)
+→ build+push образа в GHCR → `sed` тега в `k8s/deployment.yaml` → `kubectl apply`
+→ `kubectl rollout status`. Нужны в Jenkins: credential `ghcr` (GHCR-токен) и доступ
+`kubectl` к кластеру. В кластере заранее заведены `ghcr-secret` (pull) и общий Postgres.
+
+Ручной деплой: `kubectl apply -f k8s/deployment.yaml`.
 
 ## Дорожная карта
 
