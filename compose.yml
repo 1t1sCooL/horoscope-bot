@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: horoscope-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: horoscope
+      POSTGRES_PASSWORD: horoscope
+      POSTGRES_DB: horoscope
+    ports:
+      # 5433 на хосте, чтобы не конфликтовать с уже запущенным Postgres на 5432
+      - '5433:5432'
+    volumes:
+      - horoscope_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U horoscope -d horoscope']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  horoscope_pgdata:
