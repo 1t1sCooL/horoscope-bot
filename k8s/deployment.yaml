@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: horoscope-bot
+  namespace: default
   labels:
     app: horoscope-bot
 spec:
@@ -18,10 +19,13 @@ spec:
       labels:
         app: horoscope-bot
     spec:
+      # Тот же приватный реестр GHCR, что и у остальных ботов кластера.
+      imagePullSecrets:
+        - name: ghcr-secret
       containers:
         - name: horoscope-bot
-          image: horoscope-bot:latest
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/1t1scool/horoscope-bot:latest
+          imagePullPolicy: Always
           envFrom:
             - secretRef:
                 name: horoscope-bot-secrets
