@@ -2,6 +2,7 @@ export {
   buildUrl,
   fetchHtml,
   extractPreloadedState,
+  sanitizeHoroscopeText,
   parseHoroscope,
   getHoroscope,
   getAllHoroscopes,

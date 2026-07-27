@@ -30,3 +30,9 @@ export {
   saveCachedHoroscope,
   type SaveCachedInput,
 } from './repositories/cache.js';
+
+export {
+  recordSentMessage,
+  listSentMessagesForDate,
+  type SentMessage,
+} from './repositories/sent-messages.js';

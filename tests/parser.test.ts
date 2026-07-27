@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import {
   parseHoroscope,
   extractPreloadedState,
+  sanitizeHoroscopeText,
   buildUrl,
   isZodiacSign,
   resolveSign,
@@ -60,6 +61,31 @@ describe('parser/rambler', () => {
     const h = parseHoroscope(tomorrowHtml, 'aries', 'tomorrow');
     expect(h.period).toBe('tomorrow');
     expect(h.text.length).toBeGreaterThan(80);
+  });
+
+  it('sanitizeHoroscopeText вырезает промо-предложение со ссылкой', () => {
+    const raw =
+      'Сегодня Львам нужно заниматься на работе чем-то практичным и неотложным. ' +
+      'Берите быка за рога. А важные аспекты своей судьбы можно увидеть в нашем новом разделе ' +
+      '<a href="https://horoscopes.rambler.ru/natalnaya-karta/">«Натальная карта»</a>.';
+    const clean = sanitizeHoroscopeText(raw);
+    expect(clean).not.toContain('<a');
+    expect(clean).not.toContain('href');
+    expect(clean).not.toContain('rambler.ru');
+    expect(clean).not.toContain('Натальная карта');
+    expect(clean).toContain('Берите быка за рога.');
+    expect(clean).toContain('практичным и неотложным.');
+  });
+
+  it('sanitizeHoroscopeText не трогает чистый текст без ссылок', () => {
+    const raw = 'Овнам стоит быть смелее. Идите вперёд.';
+    expect(sanitizeHoroscopeText(raw)).toBe(raw);
+  });
+
+  it('parseHoroscope не пропускает ссылки в текст гороскопа', () => {
+    const h = parseHoroscope(todayHtml, 'aries', 'today');
+    expect(h.text).not.toContain('<a');
+    expect(h.text).not.toContain('href');
   });
 
   it('parseHoroscope падает с понятной ошибкой, если текста нет нигде', () => {
