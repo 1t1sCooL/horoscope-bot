@@ -8,6 +8,7 @@ import {
   listActiveSubscribers,
   upsertChat,
   getChat,
+  listSentMessagesForDate,
 } from '../src/db/index.js';
 
 // 09:00 Europe/Moscow
@@ -28,8 +29,9 @@ describe('broadcast', () => {
     });
 
     const sent: { chatId: number; text: string }[] = [];
-    const send = async (chatId: number, text: string): Promise<void> => {
+    const send = async (chatId: number, text: string): Promise<number> => {
       sent.push({ chatId, text });
+      return sent.length;
     };
 
     const r1 = await runMorningBroadcast({ db, send }, NOW);
@@ -40,6 +42,11 @@ describe('broadcast', () => {
     expect(sent[0]?.text).toMatch(/львиный/);
 
     expect((await getSubscriber(db, 1))?.lastNotifiedDate).toBe('2026-07-08');
+
+    // message_id сохранён — для будущего удаления/редактирования.
+    const recorded = await listSentMessagesForDate(db, '2026-07-08');
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({ targetId: 1, sign: 'leo', messageId: 1 });
 
     // Повторный прогон в тот же час — уже отправлено.
     const r2 = await runMorningBroadcast({ db, send }, NOW);
@@ -74,8 +81,9 @@ describe('broadcast', () => {
     });
 
     const sent: { chatId: number; text: string }[] = [];
-    const send = async (chatId: number, text: string): Promise<void> => {
+    const send = async (chatId: number, text: string): Promise<number> => {
       sent.push({ chatId, text });
+      return sent.length;
     };
 
     const r1 = await runMorningBroadcast({ db, send }, NOW);
@@ -99,7 +107,7 @@ describe('broadcast', () => {
       sourceUrl: 'u',
     });
 
-    const send = async (): Promise<void> => {
+    const send = async (): Promise<number> => {
       throw new Error('blocked');
     };
     const r = await runMorningBroadcast({ db, send, isPermanentFailure: () => true }, NOW);
@@ -120,7 +128,7 @@ describe('broadcast', () => {
     });
 
     const alerts: string[] = [];
-    const send = async (): Promise<void> => {
+    const send = async (): Promise<number> => {
       throw new Error('x');
     };
     await runMorningBroadcast(
@@ -144,8 +152,9 @@ describe('broadcast', () => {
       sourceUrl: 'u',
     });
 
-    const send = async (chatId: number): Promise<void> => {
+    const send = async (chatId: number): Promise<number> => {
       if (chatId === 1) throw new Error('bot blocked');
+      return chatId;
     };
 
     const r = await runMorningBroadcast({ db, send }, NOW);

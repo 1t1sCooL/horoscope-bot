@@ -6,6 +6,7 @@ import {
   listEnabledChats,
   markChatNotified,
   disableChat,
+  recordSentMessage,
 } from '../db/index.js';
 import { signRu } from '../parser/index.js';
 import type { CachedHoroscope } from '../db/index.js';
@@ -16,8 +17,12 @@ import { createLogger } from '../core/logger.js';
 
 const log = createLogger('svc:broadcast');
 
-/** Функция отправки сообщения (обычно bot.api.sendMessage). */
-export type SendFn = (chatId: number, text: string) => Promise<void>;
+/**
+ * Функция отправки сообщения (обычно bot.api.sendMessage).
+ * Возвращает message_id — сохраняем его, чтобы будущие правки можно было
+ * удалять/редактировать.
+ */
+export type SendFn = (chatId: number, text: string) => Promise<number>;
 
 export interface BroadcastDeps {
   db: Executor;
@@ -69,8 +74,14 @@ export async function broadcastSubscribers(
     }
     try {
       const h = await provider(sub.sign, localDate);
-      await send(sub.userId, formatHoroscope(signRu(sub.sign), h.text));
+      const messageId = await send(sub.userId, formatHoroscope(signRu(sub.sign), h.text));
       await markSubscriberNotified(db, sub.userId, localDate);
+      await recordSentMessage(db, {
+        targetId: sub.userId,
+        date: localDate,
+        sign: sub.sign,
+        messageId,
+      });
       result.sent += 1;
     } catch (error) {
       result.failed += 1;
@@ -111,7 +122,13 @@ export async function broadcastChats(
     for (const sign of chat.signs) {
       try {
         const h = await provider(sign, localDate);
-        await send(chat.chatId, formatHoroscope(signRu(sign), h.text));
+        const messageId = await send(chat.chatId, formatHoroscope(signRu(sign), h.text));
+        await recordSentMessage(db, {
+          targetId: chat.chatId,
+          date: localDate,
+          sign,
+          messageId,
+        });
         result.sent += 1;
         anySent = true;
       } catch (error) {

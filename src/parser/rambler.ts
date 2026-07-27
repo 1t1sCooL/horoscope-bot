@@ -98,6 +98,46 @@ export function extractPreloadedState(html: string): PreloadedState | null {
   }
 }
 
+const ANCHOR_RE = /<a\b[^>]*>.*?<\/a>/gis;
+/** Маркер бывшей ссылки (Private Use Area) — не пунктуация, не ломает разбиение. */
+const LINK_TOKEN = '';
+const HTML_TAG_RE = /<[^>]+>/g;
+const ENTITIES: Record<string, string> = {
+  '&nbsp;': ' ',
+  '&mdash;': '—',
+  '&ndash;': '–',
+  '&laquo;': '«',
+  '&raquo;': '»',
+  '&hellip;': '…',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&amp;': '&',
+};
+
+/** Срезать остаточные HTML-теги и декодировать частые сущности. */
+function stripTags(s: string): string {
+  return s
+    .replace(HTML_TAG_RE, '')
+    .replace(/&[a-z]+;|&#\d+;/gi, (m) => ENTITIES[m] ?? m);
+}
+
+/**
+ * Вычистить текст гороскопа от рекламных вставок Рамблера.
+ * В самом тексте гороскопа ссылок не бывает, поэтому любое предложение
+ * со ссылкой (<a href>) — это промо-блок («Натальная карта», Таро и т.п.);
+ * такие предложения выбрасываем целиком, затем срезаем остаточные теги.
+ */
+export function sanitizeHoroscopeText(raw: string): string {
+  // Ссылки → маркер, чтобы точки в URL не ломали разбиение на предложения.
+  const marked = raw.replace(ANCHOR_RE, LINK_TOKEN);
+  const sentences = marked.match(/[^.!?…]*[.!?…]+|[^.!?…]+$/g) ?? [marked];
+  const kept = sentences.filter((s) => !s.includes(LINK_TOKEN));
+  return stripTags(kept.join(''))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s+([.,!?;:…])/g, '$1')
+    .trim();
+}
+
 /** Fallback: взять самый длинный <p> с собственным текстом из SSR-разметки. */
 function extractFromSsr($: CheerioAPI): { title: string; text: string } | null {
   let best = '';
@@ -123,7 +163,8 @@ export function parseHoroscope(
   const fetchedAt = new Date().toISOString();
 
   const content = extractPreloadedState(html)?.pages?.horoscope?.general?.content;
-  const jsonText = content?.text?.[0]?.content?.trim();
+  const rawJsonText = content?.text?.[0]?.content?.trim();
+  const jsonText = rawJsonText ? sanitizeHoroscopeText(rawJsonText) : undefined;
 
   if (jsonText) {
     const horoscope: Horoscope = {
@@ -156,7 +197,7 @@ export function parseHoroscope(
     period,
     date: fetchedAt,
     title: ssr.title,
-    text: ssr.text,
+    text: sanitizeHoroscopeText(ssr.text),
     sourceUrl,
     fetchedAt,
   };

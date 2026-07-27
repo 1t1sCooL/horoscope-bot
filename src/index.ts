@@ -25,7 +25,7 @@ async function bootstrap(): Promise<void> {
   const adminChatId = config.ADMIN_CHAT_ID;
   schedulerTask = startScheduler({
     db: pool,
-    send: (chatId, text) => bot!.api.sendMessage(chatId, text).then(() => undefined),
+    send: (chatId, text) => bot!.api.sendMessage(chatId, text).then((m) => m.message_id),
     isPermanentFailure: isBlockedError,
     alert: adminChatId
       ? (text) => bot!.api.sendMessage(adminChatId, text).then(() => undefined)
